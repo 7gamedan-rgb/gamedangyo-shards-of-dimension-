@@ -3,13 +3,15 @@ const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 ctx.imageSmoothingEnabled=false;
 const W=960,H=540,GROUND=462,keys=Object.create(null),$=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ASSET_ROOT='https://raw.githubusercontent.com/7gamedan-rgb/gamedangyo-shards-of-dimension-/main/assets/';
+const bossImg=new Image(),breathGif=new Image();bossImg.src=ASSET_ROOT+'boss.png';breathGif.src=ASSET_ROOT+'breath.gif';
 const anim={};
-for(const [state,count] of Object.entries({idle:6,walk:8,run:8,jump:8,attack:6})){
+for(const [state,count] of Object.entries({idle:7,walk:8,run:8,jump:8,attack:8})){
  anim[state]=Array.from({length:count},(_,i)=>{const im=new Image();im.src=`assets/sprites/${state}_${i}.png`;return im;});
 }
 let running=false,last=0,clock=0,shake=0,particles=[],texts=[],p,b,attackFX=[];
 function reset(){
- p={x:170,y:0,vy:0,vx:0,hp:100,max:100,face:1,state:'idle',frame:0,frameT:0,attackT:0,attackCD:0,inv:0,grounded:true,crouch:false,landT:0,step:0};
+ p={x:170,y:0,vy:0,vx:0,hp:100,max:100,face:1,state:'idle',frame:0,frameT:0,attackT:0,attackCD:0,inv:0,grounded:true,crouch:false,landT:0,step:0,airT:0,coyote:.12,jumpBuffer:0};
  b={x:755,hp:500,max:500,state:'idle',timer:2.1,breathT:0,flash:0,phase:0};
  particles=[];texts=[];attackFX=[];clock=0;shake=0;
  $('overlay').classList.add('hidden');$('result').classList.add('hidden');
@@ -19,11 +21,11 @@ $('start').addEventListener('click',reset);
 function hud(){$('php').textContent=`${Math.ceil(p.hp)} / 100`;$('bhp').textContent=`${Math.ceil(b.hp)} / 500`;$('pbar').style.width=clamp(p.hp,0,100)+'%';$('bbar').style.width=clamp(b.hp/5,0,100)+'%';}
 function jump(){
  if(!running||!p.grounded||p.crouch||p.attackT>0)return;
- p.grounded=false;p.vy=565;p.state='jump';p.frame=0;p.frameT=0;p.landT=0;
+ p.grounded=false;p.vy=565;p.state='jump';p.frame=0;p.frameT=0;p.landT=0;p.airT=0;p.coyote=0;p.jumpBuffer=0;
 }
 function slash(){
  if(!running||p.attackCD>0)return;
- p.attackT=.42;p.attackCD=.55;p.state='attack';p.frame=0;p.frameT=0;
+ p.attackT=.48;p.attackCD=.54;p.state='attack';p.frame=0;p.frameT=0;
  const hitX=p.x+p.face*92;
  if(Math.abs(hitX-b.x)<142&&Math.abs(p.y)<48){
   const damage=18;b.hp=Math.max(0,b.hp-damage);b.flash=.2;
@@ -35,7 +37,11 @@ function slash(){
 addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
  if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(k))e.preventDefault();
- if(!keys[k]){keys[k]=true;if(k==='w'||k===' '||k==='arrowup')jump();if(k==='j'||k==='k')slash();}
+ if(!keys[k]){
+  keys[k]=true;
+  if(k==='w'||k===' '||k==='arrowup'){if(running){p.jumpBuffer=.14;jump();}}
+  if(k==='j'||k==='k')slash();
+ }
 });
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
@@ -77,7 +83,10 @@ function update(dt){
  if(move&&p.attackT<=0){p.face=move;p.vx+=move*1250*dt;p.vx=clamp(p.vx,-maxSpeed,maxSpeed);}
  else p.vx*=Math.pow(.0008,dt);
  p.x=clamp(p.x+p.vx*dt,42,610);
- if(!p.grounded){p.vy-=1480*dt;p.y+=p.vy*dt;if(p.y<=0){p.y=0;p.vy=0;p.grounded=true;p.landT=.16;p.state='land';}}
+ if(p.grounded)p.coyote=.11;else p.coyote=Math.max(0,p.coyote-dt);
+ if(p.jumpBuffer>0)p.jumpBuffer-=dt;
+ if(p.jumpBuffer>0&&p.coyote>0&&!p.crouch&&p.attackT<=0)jump();
+ if(!p.grounded){p.airT+=dt;p.vy-=1480*dt;p.y+=p.vy*dt;if((!keys.w&&!keys[' ']&&!keys.arrowup)&&p.vy>120)p.vy-=1750*dt;if(p.y<=0){p.y=0;p.vy=0;p.grounded=true;p.landT=.16;p.state='land';p.airT=0;}}
  if(p.attackT>0)p.attackT-=dt;if(p.attackCD>0)p.attackCD-=dt;if(p.inv>0)p.inv-=dt;
  if(p.landT>0)p.landT-=dt;
  if(p.state==='attack'&&p.attackT<=0)p.state='idle';
@@ -85,7 +94,7 @@ function update(dt){
  else if(p.grounded&&p.state==='land'&&p.landT<=0)p.state='idle';
  else if(p.grounded&&p.state!=='attack'&&p.state!=='hurt'&&p.state!=='land')p.state=p.crouch?'crouch':Math.abs(p.vx)>15?(keys.shift?'run':'walk'):'idle';
  const animState=p.state==='crouch'?'idle':p.state==='hurt'?'attack':p.state;
- const fps={idle:6,walk:11,run:15,jump:10,attack:16}[animState]||6;
+ const fps={idle:7,walk:10,run:15,jump:10,attack:16}[animState]||7;
  p.frameT+=dt*fps;if(p.frameT>=1){p.frameT=0;p.frame=(p.frame+1)%((anim[animState]||anim.idle).length);}
  bossUpdate(dt);
  if(b.flash>0)b.flash-=dt;
@@ -102,10 +111,14 @@ function background(){
  for(let x=0;x<W;x+=220){ctx.fillStyle='#403956';ctx.fillRect(x+8,GROUND+15,205,55);ctx.fillStyle='#74678d';ctx.fillRect(x+15,GROUND+18,190,4);}
 }
 function drawPlayer(){
- let st=p.state==='crouch'?'idle':p.state==='hurt'?'attack':p.state;
- let arr=anim[st]||anim.idle,idx=st==='idle'?Math.floor(clock*6)%arr.length:st==='attack'?Math.min(5,Math.floor((.42-p.attackT)/.07)):Math.min(arr.length-1,p.frame);
+ let st=p.state;
+ let arr=st==='land'?anim.jump:st==='hurt'?anim.attack:st==='crouch'?anim.jump:(anim[st]||anim.idle);
+ let idx=st==='idle'?Math.floor(clock*7)%arr.length:
+   st==='attack'?Math.min(7,Math.floor((.48-p.attackT)/.06)):
+   st==='jump'?(p.vy>=0?Math.min(3,Math.floor(p.airT*10)):4+Math.min(3,Math.floor(Math.max(0,p.airT-.3)*10))):
+   st==='land'?7:st==='hurt'?0:st==='crouch'?0:Math.min(arr.length-1,p.frame);
  let im=arr[idx]||arr[0],base=GROUND-p.y;
- const scale=1.48, bob=st==='idle'?Math.sin(clock*4)*2:st==='walk'?Math.abs(Math.sin(clock*12))*2:st==='run'?Math.abs(Math.sin(clock*16))*4:0;
+ const scale=.88, bob=st==='idle'?Math.sin(clock*4)*2:st==='walk'?Math.abs(Math.sin(clock*12))*2:st==='run'?Math.abs(Math.sin(clock*16))*4:0;
  const w=im.naturalWidth||100,h=im.naturalHeight||120;
  ctx.save();ctx.translate(p.x,base+bob);ctx.scale(p.face,1);
  if(p.inv>0&&Math.floor(clock*22)%2===0)ctx.globalAlpha=.42;
@@ -114,25 +127,30 @@ function drawPlayer(){
   if(p.crouch)ctx.drawImage(im,-dw*.55,-dh*.72,dw,dh*.8);
   else ctx.drawImage(im,-dw*.5,-dh,dw,dh);
  }else{ctx.fillStyle='#242033';ctx.fillRect(-18,-95,36,90);}
- if(st==='attack'&&p.attackT>.08){ctx.strokeStyle='#e8d8ff';ctx.lineWidth=8;ctx.shadowColor='#c6aaff';ctx.shadowBlur=15;ctx.beginPath();ctx.arc(48,-76,57,-1.05,.85);ctx.stroke();}
+ if(st==='attack'&&p.attackT>.08){ctx.globalAlpha=.35;ctx.fillStyle='#e8d8ff';ctx.fillRect(30,-4,2,2);}
  ctx.restore();
 }
 function drawBoss(){
  const x=b.x,y=GROUND;
  const bob=b.state==='idle'?Math.sin(clock*2.3)*4:0;
- ctx.save();ctx.translate(x,y+bob);
+ const lift=b.state==='slam'?Math.max(0,Math.sin((1.18-b.timer)*Math.PI/1.18)*115):0;
+ ctx.save();ctx.translate(x,y+bob-lift);
  if(b.flash>0)ctx.globalAlpha=.5;
- // Pixel-art boss silhouette assembled from crisp blocks.
- ctx.fillStyle='#171521';ctx.fillRect(-38,-218,76,196);
- ctx.fillStyle='#e6e1ec';ctx.fillRect(-25,-245,50,48);ctx.fillStyle='#b8b1c8';ctx.fillRect(-33,-253,16,18);ctx.fillRect(17,-253,16,18);
- ctx.fillStyle='#292438';ctx.fillRect(-29,-199,58,93);ctx.fillRect(-48,-186,19,65);ctx.fillRect(29,-186,19,65);
- ctx.fillStyle='#ddd6e7';ctx.fillRect(-24,-112,18,17);ctx.fillRect(8,-112,18,17);
- ctx.fillStyle='#d85b83';ctx.fillRect(-17,-227,8,4);ctx.fillRect(9,-227,8,4);
- ctx.fillStyle='#87759e';ctx.fillRect(-32,-66,64,12);
+ if(bossImg.complete&&bossImg.naturalWidth){
+  const sx=b.state==='punch'?1.12:1,sy=b.state==='slam'?.94:1;
+  ctx.scale(-sx,sy);ctx.drawImage(bossImg,-105,-250,210,250);
+ }else{
+  ctx.fillStyle='#171521';ctx.fillRect(-38,-218,76,196);
+  ctx.fillStyle='#e6e1ec';ctx.fillRect(-25,-245,50,48);ctx.fillStyle='#b8b1c8';ctx.fillRect(-33,-253,16,18);ctx.fillRect(17,-253,16,18);
+  ctx.fillStyle='#292438';ctx.fillRect(-29,-199,58,93);ctx.fillRect(-48,-186,19,65);ctx.fillRect(29,-186,19,65);
+  ctx.fillStyle='#ddd6e7';ctx.fillRect(-24,-112,18,17);ctx.fillRect(8,-112,18,17);
+  ctx.fillStyle='#d85b83';ctx.fillRect(-17,-227,8,4);ctx.fillRect(9,-227,8,4);
+ }
  ctx.restore();
  if(b.state==='punch'){ctx.strokeStyle='#ffadbb';ctx.lineWidth=15;ctx.beginPath();ctx.moveTo(x-25,GROUND-150);ctx.lineTo(x-125,GROUND-130);ctx.stroke();ctx.fillStyle='#ffb5c4';ctx.fillText('PUNCH!',x-75,GROUND-275);}
  if(b.state==='slam'){let t=1-b.timer/1.18;ctx.strokeStyle='#ffc1a2';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(x,GROUND,80+t*120,10,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#ffd39b';ctx.fillText('AERIAL SLAM!',x-60,GROUND-290);}
  if(b.state==='breath'){
+  if(breathGif.complete&&breathGif.naturalWidth){ctx.save();ctx.globalAlpha=.92;ctx.translate(x-82,GROUND-5);ctx.scale(-1,1);ctx.drawImage(breathGif,-95,-170,190,170);ctx.restore();}
   let pulse=Math.sin(clock*17)*12,grad=ctx.createLinearGradient(x-35,0,p.x+25,0);grad.addColorStop(0,'#ffb66d');grad.addColorStop(.45,'#ff718c');grad.addColorStop(1,'#e7baff');
   ctx.save();ctx.globalAlpha=.78;ctx.fillStyle=grad;ctx.shadowColor='#ff9cba';ctx.shadowBlur=24;ctx.beginPath();ctx.moveTo(x-40,GROUND-185);ctx.lineTo(p.x+28,GROUND-160-pulse);ctx.lineTo(p.x+28,GROUND-82+pulse);ctx.closePath();ctx.fill();ctx.restore();
   ctx.fillStyle='#ffe0b1';ctx.font='bold 16px sans-serif';ctx.fillText('BREATH · DPS 30',x-100,GROUND-300);

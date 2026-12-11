@@ -1,0 +1,51 @@
+{
+  "idle": [
+    "idle_0.png",
+    "idle_1.png",
+    "idle_2.png",
+    "idle_3.png",
+    "idle_4.png",
+    "idle_5.png",
+    "idle_6.png"
+  ],
+  "walk": [
+    "walk_0.png",
+    "walk_1.png",
+    "walk_2.png",
+    "walk_3.png",
+    "walk_4.png",
+    "walk_5.png",
+    "walk_6.png",
+    "walk_7.png"
+  ],
+  "run": [
+    "run_0.png",
+    "run_1.png",
+    "run_2.png",
+    "run_3.png",
+    "run_4.png",
+    "run_5.png",
+    "run_6.png",
+    "run_7.png"
+  ],
+  "jump": [
+    "jump_0.png",
+    "jump_1.png",
+    "jump_2.png",
+    "jump_3.png",
+    "jump_4.png",
+    "jump_5.png",
+    "jump_6.png",
+    "jump_7.png"
+  ],
+  "attack": [
+    "attack_0.png",
+    "attack_1.png",
+    "attack_2.png",
+    "attack_3.png",
+    "attack_4.png",
+    "attack_5.png",
+    "attack_6.png",
+    "attack_7.png"
+  ]
+}
