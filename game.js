@@ -1,35 +1,122 @@
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 ctx.imageSmoothingEnabled=false;
-const playerImg=new Image(),bossImg=new Image();playerImg.src='assets/player.png';bossImg.src='assets/boss.png';
-const $=id=>document.getElementById(id);
-const W=960,H=540,keys={};let running=false,last=0,time=0;
-let p={x:205,y:0,hp:100,max:100,jump:0,vy:0,crouch:false,slash:0,slashCd:0,inv:0};
-let b={x:720,y:0,hp:500,max:500,attack:'idle',timer:2.2,breath:0,flash:0,slamY:0};
-let particles=[],floating=[],shake=0,notice='보스의 공격 예고를 보고 피하세요.';
-function reset(){p={x:205,y:0,hp:100,max:100,jump:0,vy:0,crouch:false,slash:0,slashCd:0,inv:0};b={x:720,y:0,hp:500,max:500,attack:'idle',timer:2.2,breath:0,flash:0,slamY:0};particles=[];floating=[];time=0;shake=0;updateHud();$('result').classList.add('hidden');$('overlay').classList.add('hidden');running=true;last=performance.now();requestAnimationFrame(loop)}
+const playerImg=new Image(),bossImg=new Image(),breathGif=new Image();
+playerImg.src='assets/player.png';bossImg.src='assets/boss.png';breathGif.src='assets/breath.gif';
+const $=id=>document.getElementById(id),W=960,H=540,keys={};
+let running=false,last=0,time=0,particles=[],floating=[],shake=0;
+let p,b,notice='보스의 공격 예고를 보고 피하세요.';
+const clamp=(v,a,c)=>Math.max(a,Math.min(c,v));
+function reset(){
+ p={x:205,z:0,vz:0,hp:100,max:100,crouch:false,slash:0,slashCd:0,inv:0,anim:'idle',animT:0,face:1};
+ b={x:720,hp:500,max:500,attack:'idle',timer:2.2,breath:0,breathTick:0,flash:0,anim:'idle',animT:0};
+ particles=[];floating=[];time=0;shake=0;notice='A/D 이동 · Space 또는 W 점프 · 클릭/터치 공격';
+ updateHud();$('result').classList.add('hidden');$('overlay').classList.add('hidden');
+ running=true;last=performance.now();requestAnimationFrame(loop);
+}
 $('start').onclick=reset;
-function updateHud(){$('php').textContent=`${Math.ceil(p.hp)} / 100`;$('bhp').textContent=`${Math.ceil(b.hp)} / 500`;$('pbar').style.width=Math.max(0,p.hp)+'%';$('bbar').style.width=Math.max(0,b.hp/5)+'%';$('notice').textContent=notice}
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(e.key.toLowerCase()))e.preventDefault()});
+function updateHud(){
+ $('php').textContent=`${Math.ceil(p.hp)} / 100`;$('bhp').textContent=`${Math.ceil(b.hp)} / 500`;
+ $('pbar').style.width=clamp(p.hp,0,100)+'%';$('bbar').style.width=clamp(b.hp/5,0,100)+'%';$('notice').textContent=notice;
+}
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(k))e.preventDefault();if((k===' '||k==='w'||k==='arrowup')&&running)jump()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-canvas.addEventListener('mousedown',e=>{if(!running||e.button!==0)return;if(p.slashCd<=0){p.slash=.28;p.slashCd=.48;let dist=Math.abs((p.x+45)-b.x);if(dist<175&&p.jump<35){let crit=Math.random()<.5,dmg=crit?15:5;b.hp=Math.max(0,b.hp-dmg);b.flash=.13;floating.push({x:b.x,y:260,text:crit?'CRITICAL! -15':'-'+dmg,color:crit?'#ffe08b':'#fff',life:.8});for(let i=0;i<10;i++)particles.push({x:b.x-35,y:300,vx:(Math.random()-.5)*220,vy:(Math.random()-.5)*180,life:.35,color:'#d8c5ff'});updateHud()}}});
-function hurtPlayer(dmg,label){if(p.inv>0||!running)return;p.hp=Math.max(0,p.hp-dmg);p.inv=.45;shake=7;floating.push({x:p.x+25,y:275,text:`-${dmg} ${label||''}`,color:'#ff9eae',life:.8});updateHud();if(p.hp<=0)finish(false)}
-function bossAI(dt){b.timer-=dt;if(b.attack==='breath'){b.breath-=dt;if(b.breath<=0){b.attack='idle';b.timer=1.2;notice='브레스 종료! 가까이 접근할 기회다.'}else if(p.x>300&&p.jump<28&&!p.crouch)hurtPlayer(5*dt,'브레스')}else if(b.attack==='punch'){if(b.timer<=0){if(Math.abs(p.x-b.x)<175&&p.jump<30)hurtPlayer(2,'주먹');b.attack='idle';b.timer=1.0;notice='보스의 주먹 공격을 피했다!'}}else if(b.attack==='slam'){if(b.timer<=0){if(Math.abs(p.x-b.x)<230&&p.jump<75)hurtPlayer(10,'내려찍기');b.attack='idle';b.timer=1.5;notice='내려찍기 충격파가 지나갔다.'}}else if(b.timer<=0){let r=Math.random();if(r<.34){b.attack='breath';b.breath=5;b.timer=5;notice='위험! 보스가 5초 브레스를 준비한다!'}else if(r<.68){b.attack='punch';b.timer=.7;notice='보스가 주먹을 휘두르려 한다!'}else{b.attack='slam';b.timer=1.25;notice='위험! 보스가 공중으로 뛰어올랐다!'}}}
-function update(dt){time+=dt;p.crouch=!!keys.s;if(keys.a)p.x-=220*dt;if(keys.d)p.x+=220*dt;p.x=Math.max(35,Math.min(520,p.x));if(keys.w&&keys[' ']&&p.jump===0)p.vy=-510;if(p.jump>0||p.vy<0){p.jump+=p.vy*dt;p.vy+=1200*dt;if(p.jump>0){p.jump=0;p.vy=0}}if(p.slash>0)p.slash-=dt;if(p.slashCd>0)p.slashCd-=dt;if(p.inv>0)p.inv-=dt;bossAI(dt);if(b.flash>0)b.flash-=dt;particles.forEach(q=>{q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt});particles=particles.filter(q=>q.life>0);floating.forEach(q=>{q.y-=35*dt;q.life-=dt});floating=floating.filter(q=>q.life>0);if(shake>0)shake*=.8;if(b.hp<=0)finish(true)}
-function drawBackground(){let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#82799e');g.addColorStop(.55,'#5d557d');g.addColorStop(1,'#302b49');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.fillStyle='#48415f';for(let x=20;x<W;x+=150)ctx.fillRect(x,0,35,420);ctx.fillStyle='#302b49';[165,245,345,445].forEach((y,i)=>{ctx.fillRect(0,y,W,18);ctx.fillStyle=i%2?'#37314f':'#423b5c';ctx.fillRect(0,y+18,W,48)});ctx.fillStyle='#252138';ctx.fillRect(0,470,W,70);ctx.fillStyle='#b6a9d0';ctx.fillRect(0,470,W,7);ctx.fillStyle='#6c6289';for(let x=0;x<W;x+=240){ctx.fillRect(x+8,480,210,50);ctx.fillStyle='#9386ae';ctx.fillRect(x+12,483,200,4);ctx.fillStyle='#6c6289'}}
-// sprite art is kept pixelated; source image includes its original stage, so draw it as a contained character card.
-function sprite(img,x,baseY,w,h,alpha=1,flip=false){if(!img.complete||!img.naturalWidth)return;ctx.save();ctx.globalAlpha=alpha;if(flip){ctx.translate(x+w,0);ctx.scale(-1,1);ctx.drawImage(img,0,baseY-h,w,h)}else ctx.drawImage(img,x,baseY-h,w,h);ctx.restore()}
-function draw(){ctx.save();if(shake>1)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);drawBackground();
-let pBase=468-p.jump;let bBase=468-(b.attack==='slam'?Math.max(0,Math.sin((1.25-b.timer)*Math.PI/1.25)*110):0);
-let pAlpha=p.inv>0&&Math.floor(time*18)%2===0?.45:1;
-sprite(playerImg,p.x-60,pBase,p.crouch?118:150,p.crouch?125:178,pAlpha,false);
-let bossAlpha=b.flash>0?1:1;sprite(bossImg,b.x-85,bBase,210,250,bossAlpha,true);
-// slash arc
-if(p.slash>0){ctx.save();ctx.strokeStyle='#e4d5ff';ctx.lineWidth=12;ctx.shadowColor='#b69aff';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(p.x+115,pBase-100,78,-.95,.95);ctx.stroke();ctx.restore()}
-// boss attack effects
-if(b.attack==='breath'){let pulse= Math.sin(time*18)*8;ctx.save();ctx.globalAlpha=.75;let grad=ctx.createLinearGradient(b.x-80,0,p.x+80,0);grad.addColorStop(0,'#ffb66d');grad.addColorStop(.35,'#ff7b89');grad.addColorStop(1,'#e7baff');ctx.fillStyle=grad;ctx.shadowColor='#ff9c9c';ctx.shadowBlur=25;ctx.beginPath();ctx.moveTo(b.x-70,300);ctx.lineTo(p.x+60,275-pulse);ctx.lineTo(p.x+60,350+pulse);ctx.closePath();ctx.fill();ctx.restore();ctx.fillStyle='#ffe0b1';ctx.font='bold 16px sans-serif';ctx.fillText(`BREATH ${Math.ceil(b.breath)}s`,b.x-110,165)}
-if(b.attack==='punch'){ctx.fillStyle='#ffadbb';ctx.font='bold 18px sans-serif';ctx.fillText('PUNCH!',b.x-70,185);ctx.strokeStyle='#ffb0c2';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(b.x-80,320);ctx.lineTo(b.x-160,340);ctx.stroke()}
-if(b.attack==='slam'){ctx.fillStyle='#ffd39b';ctx.font='bold 18px sans-serif';ctx.fillText('AERIAL SLAM!',b.x-105,155);ctx.strokeStyle='#ffc1a2';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(b.x-10,470,110+(1.25-b.timer)*60,12,0,0,Math.PI*2);ctx.stroke()}
-particles.forEach(q=>{ctx.globalAlpha=Math.max(0,q.life/.35);ctx.fillStyle=q.color;ctx.fillRect(q.x,q.y,5,5)});ctx.globalAlpha=1;floating.forEach(q=>{ctx.globalAlpha=Math.min(1,q.life*2);ctx.fillStyle=q.color;ctx.font='bold 17px sans-serif';ctx.textAlign='center';ctx.fillText(q.text,q.x,q.y)});ctx.globalAlpha=1;ctx.textAlign='left';ctx.restore()}
-function finish(win){if(!running)return;running=false;let el=$('result');el.classList.remove('hidden');el.innerHTML=`<div>${win?'VICTORY!':'DEFEAT'}</div><div style="font-size:14px;font-weight:500;color:#d2c5eb">${win?'보스를 쓰러뜨렸다!':'다시 도전해 보자.'}</div><button onclick="reset()">다시 하기</button>`}
-function loop(now){if(!running)return;let dt=Math.min(.033,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}
+function jump(){if(!running||p.z>0)return;p.vz=570;p.anim='jump';p.animT=0}
+function attack(){
+ if(!running||p.slashCd>0)return;p.slash=.32;p.slashCd=.46;p.anim='attack';p.animT=0;
+ if(Math.abs((p.x+45)-b.x)<185&&p.z<34){
+  const crit=Math.random()<.28,dmg=crit?18:9;b.hp=Math.max(0,b.hp-dmg);b.flash=.16;
+  floating.push({x:b.x,y:250,text:crit?'CRITICAL! -18':'-'+dmg,color:crit?'#ffe08b':'#fff',life:.8});
+  for(let i=0;i<12;i++)particles.push({x:b.x-25,y:300,vx:(Math.random()-.5)*240,vy:(Math.random()-.5)*200,life:.4,color:'#e4d5ff'});
+  updateHud();
+ }
+}
+canvas.addEventListener('pointerdown',e=>{if(e.button===0||e.pointerType==='touch')attack()});
+document.querySelectorAll('[data-key]').forEach(el=>{
+ const k=el.dataset.key;
+ el.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;if(k===' '||k==='w')jump();if(k==='attack')attack()});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>keys[k]=false));
+});
+function hurtPlayer(dmg,label=''){
+ if(p.inv>0||!running)return;p.hp=Math.max(0,p.hp-dmg);p.inv=.55;p.anim='hurt';p.animT=0;shake=8;
+ floating.push({x:p.x+25,y:275,text:`-${Math.ceil(dmg)} ${label}`,color:'#ff9eae',life:.8});
+ updateHud();if(p.hp<=0)finish(false);
+}
+function bossAI(dt){
+ b.timer-=dt;
+ if(b.attack==='breath'){
+  b.breath-=dt;b.breathTick+=dt;
+  if(b.breathTick>=.1){const ticks=Math.floor(b.breathTick/.1);b.breathTick-=ticks*.1;if(p.x>300&&p.z<28&&!p.crouch)hurtPlayer(3*ticks,'브레스');}
+  if(b.breath<=0){b.attack='idle';b.anim='idle';b.timer=1.25;notice='브레스 종료! 접근할 기회다.'}
+ }else if(b.attack==='punch'&&b.timer<=0){
+  if(Math.abs(p.x-b.x)<185&&p.z<35)hurtPlayer(12,'주먹');
+  b.attack='idle';b.anim='idle';b.timer=1.1;notice='보스의 주먹 공격이 끝났다!';
+ }else if(b.attack==='slam'&&b.timer<=0){
+  if(Math.abs(p.x-b.x)<235&&p.z<95)hurtPlayer(18,'내려찍기');
+  b.attack='idle';b.anim='idle';b.timer=1.5;notice='충격파가 지나갔다.';
+ }else if(b.attack==='idle'&&b.timer<=0){
+  const r=Math.random();
+  if(r<.34){b.attack='breath';b.anim='breath';b.breath=5;b.breathTick=0;b.timer=5;notice='위험! 보스의 브레스! 점프하거나 숙여서 피하자!'}
+  else if(r<.68){b.attack='punch';b.anim='punch';b.timer=.72;notice='보스가 주먹 공격을 준비한다!'}
+  else{b.attack='slam';b.anim='slam';b.timer=1.25;notice='위험! 보스가 공중으로 뛰어오른다!'}
+ }
+}
+function update(dt){
+ time+=dt;
+ const moving=!!(keys.a||keys.arrowleft||keys.d||keys.arrowright);
+ if(keys.a||keys.arrowleft){p.x-=230*dt;p.face=-1}
+ if(keys.d||keys.arrowright){p.x+=230*dt;p.face=1}
+ p.x=clamp(p.x,35,540);p.crouch=!!keys.s;
+ if(p.z>0||p.vz>0){p.z+=p.vz*dt;p.vz-=1450*dt;if(p.z<=0){p.z=0;p.vz=0;if(p.anim==='jump'){p.anim='land';p.animT=0}}}
+ if(p.slash>0)p.slash-=dt;if(p.slashCd>0)p.slashCd-=dt;if(p.inv>0)p.inv-=dt;
+ if(p.animT>0)p.animT-=dt;
+ if(p.anim==='hurt'&&p.animT<=0)p.anim='idle';
+ else if(p.anim==='attack'&&p.animT<=0)p.anim='idle';
+ else if(p.anim==='land'&&p.animT<=0)p.anim='idle';
+ else if(p.anim!=='hurt'&&p.anim!=='attack'&&p.anim!=='jump'&&p.anim!=='land')p.anim=p.crouch?'crouch':moving?'run':'idle';
+ if(moving&&p.anim==='run')p.animT+=dt*12;
+ b.animT+=dt*4;if(b.flash>0)b.flash-=dt;
+ bossAI(dt);
+ particles.forEach(q=>{q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt});particles=particles.filter(q=>q.life>0);
+ floating.forEach(q=>{q.y-=35*dt;q.life-=dt});floating=floating.filter(q=>q.life>0);
+ if(shake>0)shake*=.82;if(b.hp<=0)finish(true);
+}
+function drawBackground(){
+ let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#82799e');g.addColorStop(.55,'#5d557d');g.addColorStop(1,'#302b49');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#48415f';for(let x=20;x<W;x+=150)ctx.fillRect(x,0,35,420);
+ [165,245,345,445].forEach((y,i)=>{ctx.fillStyle='#302b49';ctx.fillRect(0,y,W,18);ctx.fillStyle=i%2?'#37314f':'#423b5c';ctx.fillRect(0,y+18,W,48)});
+ ctx.fillStyle='#252138';ctx.fillRect(0,470,W,70);ctx.fillStyle='#b6a9d0';ctx.fillRect(0,470,W,7);
+ ctx.fillStyle='#6c6289';for(let x=0;x<W;x+=240){ctx.fillRect(x+8,480,210,50);ctx.fillStyle='#9386ae';ctx.fillRect(x+12,483,200,4);ctx.fillStyle='#6c6289'}
+}
+function drawSprite(img,x,baseY,w,h,alpha=1,flip=false,scaleX=1,scaleY=1){
+ if(!img.complete||!img.naturalWidth)return;
+ ctx.save();ctx.globalAlpha=alpha;ctx.translate(x+w/2,baseY);ctx.scale((flip?-1:1)*scaleX,scaleY);ctx.drawImage(img,-w/2,-h,w,h);ctx.restore();
+}
+function draw(){
+ ctx.save();if(shake>1)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);drawBackground();
+ const runBob=p.anim==='run'?Math.abs(Math.sin(p.animT))*7:0;
+ let px=p.x-60,py=468-p.z+runBob, pw=p.crouch?132:150,ph=p.crouch?125:178;
+ let squash=p.anim==='land'?1.12:p.anim==='hurt'?.94:1,stretch=p.anim==='jump'?1.07:1;
+ const pa=p.inv>0&&Math.floor(time*18)%2===0?.45:1;
+ drawSprite(playerImg,px,py,pw,ph,pa,p.face<0,squash,stretch);
+ let bossLift=b.attack==='slam'?Math.max(0,Math.sin((1.25-b.timer)*Math.PI/1.25)*115):0;
+ let bossBob=b.attack==='idle'?Math.sin(time*2.2)*3:0;
+ let bw=210,bh=250,bsx=b.attack==='punch'?1.12:1,bsy=b.attack==='slam'?.95:1;
+ drawSprite(bossImg,b.x-85,468-bossLift+bossBob,bw,bh,1,true,bsx,bsy);
+ if(b.attack==='breath'){
+  // Animated reference GIF is loaded as a living boss portrait; fallback remains fully animated.
+  if(breathGif.complete&&breathGif.naturalWidth)drawSprite(breathGif,b.x-82,455,190,170,.92,true,1+Math.sin(time*8)*.025,1);
+  let pulse=Math.sin(time*18)*9;ctx.save();ctx.globalAlpha=.78;
+  let grad=ctx.createLinearGradient(b.x-80,0,p.x+70,0);grad.addColorStop(0,'#ffb66d');grad.addColorStop(.4,'#ff718c');grad.addColorStop(1,'#e7baff');
+  ctx.fillStyle=grad;ctx.shadowColor='#ff9c9c';ctx.shadowBlur=25;ctx.beginPath();ctx.moveTo(b.x-85,295);ctx.lineTo(p.x+55,275-pulse);ctx.lineTo(p.x+55,355+pulse);ctx.closePath();ctx.fill();ctx.restore();
+  ctx.fillStyle='#ffe0b1';ctx.font='bold 16px sans-serif';ctx.fillText('BREATH · DPS 30',b.x-115,165);
+ }
+ if(p.slash>0){ctx.save();ctx.strokeStyle='#e4d5ff';ctx.lineWidth=13;ctx.shadowColor='#b69aff';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(p.x+110,py-100,82,-1.05,.9);ctx.stroke();ctx.restore()}
+ if(b.attack==='punch'){ctx.fillStyle='#ffadbb';ctx.font='bold 18px sans-serif';ctx.fillText('PUNCH!',b.x-70,185);ctx.strokeStyle='#ffb0c2';ctx.lineWidth=10;ctx.beginPath();ctx.moveTo(b.x-90,315);ctx.lineTo(b.x-175,335);ctx.stroke()}
+ if(b.attack==='slam'){ctx.fillStyle='#ffd39b';ctx.font='bold 18px sans-serif';ctx.fillText('AERIAL SLAM!',b.x-105,155);ctx.strokeStyle='#ffc1a2';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(b.x-10,470,110+(1.25-b.timer)*60,12,0,0,Math.PI*2);ctx.stroke()}
+ particles.forEach(q=>{ctx.globalAlpha=Math.max(0,q.life/.4);ctx.fillStyle=q.color;ctx.fillRect(q.x,q.y,5,5)});
+ ctx.globalAlpha=1;floating.forEach(q=>{ctx.globalAlpha=Math.min(1,q.life*2);ctx.fillStyle=q.color;ctx.font='bold 17px sans-serif';ctx.textAlign='center';ctx.fillText(q.text,q.x,q.y)});
+ ctx.globalAlpha=1;ctx.textAlign='left';ctx.restore();
+}
+function finish(win){if(!running)return;running=false;const el=$('result');el.classList.remove('hidden');el.innerHTML=`<div>${win?'VICTORY!':'DEFEAT'}</div><div style="font-size:14px;font-weight:500;color:#d2c5eb">${win?'보스를 쓰러뜨렸다!':'다시 도전해 보자.'}</div><button id="retry">다시 하기</button>`;$('retry').onclick=reset}
+function loop(now){if(!running)return;const dt=Math.min(.033,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop)}
 drawBackground();draw();
