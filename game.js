@@ -22,7 +22,7 @@ addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if([' ','a
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 function jump(){if(!running||p.z>0)return;p.vz=570;p.anim='jump';p.animT=0}
 function attack(){
- if(!running||p.slashCd>0)return;p.slash=.32;p.slashCd=.46;p.anim='attack';p.animT=0;
+ if(!running||p.slashCd>0)return;p.slash=.32;p.slashCd=.46;p.anim='attack';p.animT=.32;
  if(Math.abs((p.x+45)-b.x)<185&&p.z<34){
   const crit=Math.random()<.28,dmg=crit?18:9;b.hp=Math.max(0,b.hp-dmg);b.flash=.16;
   floating.push({x:b.x,y:250,text:crit?'CRITICAL! -18':'-'+dmg,color:crit?'#ffe08b':'#fff',life:.8});
@@ -37,7 +37,7 @@ document.querySelectorAll('[data-key]').forEach(el=>{
  ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>keys[k]=false));
 });
 function hurtPlayer(dmg,label=''){
- if(p.inv>0||!running)return;p.hp=Math.max(0,p.hp-dmg);p.inv=.55;p.anim='hurt';p.animT=0;shake=8;
+ if(p.inv>0||!running)return;p.hp=Math.max(0,p.hp-dmg);p.inv=.55;p.anim='hurt';p.animT=.55;shake=8;
  floating.push({x:p.x+25,y:275,text:`-${Math.ceil(dmg)} ${label}`,color:'#ff9eae',life:.8});
  updateHud();if(p.hp<=0)finish(false);
 }
@@ -45,7 +45,7 @@ function bossAI(dt){
  b.timer-=dt;
  if(b.attack==='breath'){
   b.breath-=dt;b.breathTick+=dt;
-  if(b.breathTick>=.1){const ticks=Math.floor(b.breathTick/.1);b.breathTick-=ticks*.1;if(p.x>300&&p.z<28&&!p.crouch)hurtPlayer(3*ticks,'브레스');}
+  if(p.x>300&&p.z<28&&!p.crouch){p.hp=Math.max(0,p.hp-30*dt);if(p.anim!=='hurt'){p.anim='hurt';p.animT=.16;}if(p.hp<=0)finish(false);updateHud();}
   if(b.breath<=0){b.attack='idle';b.anim='idle';b.timer=1.25;notice='브레스 종료! 접근할 기회다.'}
  }else if(b.attack==='punch'&&b.timer<=0){
   if(Math.abs(p.x-b.x)<185&&p.z<35)hurtPlayer(12,'주먹');
@@ -66,7 +66,7 @@ function update(dt){
  if(keys.a||keys.arrowleft){p.x-=230*dt;p.face=-1}
  if(keys.d||keys.arrowright){p.x+=230*dt;p.face=1}
  p.x=clamp(p.x,35,540);p.crouch=!!keys.s;
- if(p.z>0||p.vz>0){p.z+=p.vz*dt;p.vz-=1450*dt;if(p.z<=0){p.z=0;p.vz=0;if(p.anim==='jump'){p.anim='land';p.animT=0}}}
+ if(p.z>0||p.vz>0){p.z+=p.vz*dt;p.vz-=1450*dt;if(p.z<=0){p.z=0;p.vz=0;if(p.anim==='jump'){p.anim='land';p.animT=.18}}}
  if(p.slash>0)p.slash-=dt;if(p.slashCd>0)p.slashCd-=dt;if(p.inv>0)p.inv-=dt;
  if(p.animT>0)p.animT-=dt;
  if(p.anim==='hurt'&&p.animT<=0)p.anim='idle';
