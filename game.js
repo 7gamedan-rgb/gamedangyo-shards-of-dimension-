@@ -1,13 +1,32 @@
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 ctx.imageSmoothingEnabled=false;
-const playerImg=new Image(),bossImg=new Image(),breathGif=new Image();
+const bossImg=new Image(),breathGif=new Image();
 const RAW='https://raw.githubusercontent.com/7gamedan-rgb/gamedangyo-shards-of-dimension-/main/assets/';
-playerImg.src=RAW+'player.png';bossImg.src=RAW+'boss.png';breathGif.src='assets/breath.gif';
+bossImg.src=RAW+'boss.png';breathGif.src='assets/breath.gif';
+const playerAnimations={};
+for(const [state,count] of Object.entries({idle:6,walk:8,run:8,jump:8,attack:6})){
+ playerAnimations[state]=Array.from({length:count},(_,i)=>{const im=new Image();im.src=`assets/sprites/${state}_${i}.png`;return im;});
+}
+function drawPlayerAnimation(x,y,w,h,alpha,flip,sx=1,sy=1){
+ let state=p.anim,frames=playerAnimations[state]||playerAnimations.idle,index=0;
+ if(state==='idle')index=Math.floor(time*6)%6;
+ else if(state==='walk')index=Math.floor(p.step*0.82)%8;
+ else if(state==='run')index=Math.floor(p.step)%8;
+ else if(state==='jump')index=Math.min(7,Math.floor(p.jumpElapsed*10));
+ else if(state==='attack')index=Math.min(5,Math.floor((.34-p.animT)/.057));
+ else if(state==='land') {frames=playerAnimations.jump;index=7;}
+ else if(state==='crouch') {frames=playerAnimations.idle;index=2;}
+ else if(state==='hurt') {frames=playerAnimations.attack;index=0;}
+ const frame=frames[index]||frames[0];
+ ctx.save();ctx.globalAlpha=alpha;ctx.translate(x+w/2,y);ctx.scale((flip?-1:1)*sx,sy);
+ if(frame&&frame.complete&&frame.naturalWidth)ctx.drawImage(frame,-w/2,-h,w,h);
+ ctx.restore();
+}
 const $=id=>document.getElementById(id),W=960,H=540,keys={};
 let running=false,last=0,time=0,particles=[],floating=[],shake=0,p,b,notice='';
 const clamp=(v,a,c)=>Math.max(a,Math.min(c,v));
 function reset(){
- p={x:205,z:0,vz:0,hp:100,max:100,crouch:false,slash:0,slashCd:0,inv:0,anim:'idle',animT:0,face:1,step:0};
+ p={x:205,z:0,vz:0,jumpElapsed:0,hp:100,max:100,crouch:false,slash:0,slashCd:0,inv:0,anim:'idle',animT:0,face:1,step:0};
  b={x:720,hp:500,max:500,attack:'idle',timer:2.2,breath:0,flash:0,anim:'idle',animT:0};
  particles=[];floating=[];time=0;shake=0;notice='A/D 이동 · Space 또는 W 점프 · 클릭/터치 공격';
  updateHud();$('result').classList.add('hidden');$('overlay').classList.add('hidden');
@@ -20,7 +39,7 @@ function updateHud(){
 }
 addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(k))e.preventDefault();if((k===' '||k==='w'||k==='arrowup')&&running)jump()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-function jump(){if(!running||p.z>0)return;p.vz=570;p.anim='jump';p.animT=0}
+function jump(){if(!running||p.z>0)return;p.vz=570;p.jumpElapsed=0;p.anim='jump';p.animT=0}
 function attack(){
  if(!running||p.slashCd>0)return;p.slash=.34;p.slashCd=.46;p.anim='attack';p.animT=.34;
  if(Math.abs((p.x+45)-b.x)<185&&p.z<34){
@@ -63,18 +82,19 @@ function bossAI(dt){
 }
 function update(dt){
  time+=dt;
- const moving=!!(keys.a||keys.arrowleft||keys.d||keys.arrowright);
- if(keys.a||keys.arrowleft){p.x-=230*dt;p.face=-1}
- if(keys.d||keys.arrowright){p.x+=230*dt;p.face=1}
+ const moving=!!(keys.a||keys.arrowleft||keys.d||keys.arrowright),sprinting=!!keys.shift;
+ const moveSpeed=sprinting?270:155;
+ if(keys.a||keys.arrowleft){p.x-=moveSpeed*dt;p.face=-1}
+ if(keys.d||keys.arrowright){p.x+=moveSpeed*dt;p.face=1}
  p.x=clamp(p.x,35,540);p.crouch=!!keys.s;
- if(p.z>0||p.vz>0){p.z+=p.vz*dt;p.vz-=1450*dt;if(p.z<=0){p.z=0;p.vz=0;if(p.anim==='jump'){p.anim='land';p.animT=.2;}}}
+ if(p.z>0||p.vz>0){p.jumpElapsed+=dt;p.z+=p.vz*dt;p.vz-=1450*dt;if(p.z<=0){p.z=0;p.vz=0;if(p.anim==='jump'){p.anim='land';p.animT=.2;}}}
  if(p.slash>0)p.slash-=dt;if(p.slashCd>0)p.slashCd-=dt;if(p.inv>0)p.inv-=dt;
  if(p.animT>0)p.animT-=dt;
  if(p.anim==='hurt'&&p.animT<=0)p.anim='idle';
  else if(p.anim==='attack'&&p.animT<=0)p.anim='idle';
  else if(p.anim==='land'&&p.animT<=0)p.anim='idle';
- else if(p.anim!=='hurt'&&p.anim!=='attack'&&p.anim!=='jump'&&p.anim!=='land')p.anim=p.crouch?'crouch':moving?'run':'idle';
- if(moving&&p.anim==='run')p.step+=dt*13;
+ else if(p.anim!=='hurt'&&p.anim!=='attack'&&p.anim!=='jump'&&p.anim!=='land')p.anim=p.crouch?'crouch':moving?(sprinting?'run':'walk'):'idle';
+ if(moving&&(p.anim==='run'||p.anim==='walk'))p.step+=dt*(p.anim==='run'?13:9);
  b.animT+=dt*4;if(b.flash>0)b.flash-=dt;
  bossAI(dt);
  particles.forEach(q=>{q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt});particles=particles.filter(q=>q.life>0);
@@ -96,12 +116,12 @@ function drawSprite(img,x,baseY,w,h,alpha=1,flip=false,sx=1,sy=1){
 }
 function draw(){
  ctx.save();if(shake>1)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);drawBackground();
- const bob=p.anim==='run'?Math.abs(Math.sin(p.step))*8:p.anim==='idle'?Math.sin(time*3)*2:0;
+ const bob=p.anim==='run'?Math.abs(Math.sin(p.step))*3:p.anim==='walk'?Math.abs(Math.sin(p.step))*1.5:p.anim==='idle'?Math.sin(time*3)*1.5:0;
  const crouch=p.anim==='crouch',px=p.x-60,py=468-p.z+bob,pw=crouch?132:150,ph=crouch?125:178;
  let sx=p.anim==='attack'?1.12:p.anim==='hurt'?.92:p.anim==='land'?1.1:1;
  let sy=p.anim==='jump'?1.08:p.anim==='land'?.88:1;
  const pa=p.inv>0&&Math.floor(time*18)%2===0?.45:1;
- drawSprite(playerImg,px,py,pw,ph,pa,p.face<0,sx,sy);
+ drawPlayerAnimation(px,py,pw,ph,pa,p.face<0,sx,sy);
  const lift=b.attack==='slam'?Math.max(0,Math.sin((1.25-b.timer)*Math.PI/1.25)*115):0;
  const bbob=b.attack==='idle'?Math.sin(time*2.2)*4:Math.sin(b.animT*2)*2;
  drawSprite(bossImg,b.x-85,468-lift+bbob,210,250,b.flash>0?.55:1,true,b.attack==='punch'?1.12:1,b.attack==='slam'?.94:1);
