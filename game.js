@@ -8,14 +8,14 @@ const playerAtlas=new Image();
 playerAtlas.src='assets/player_atlas.png';
 const FRAME_W=112, FRAME_H=132;
 const ANIM_ROW={idle:0,walk:1,run:2,jump:3,attack:4};
-const ANIM_COUNT={idle:6,walk:8,run:8,jump:8,attack:6};
+const ANIM_COUNT={idle:7,walk:8,run:8,jump:8,attack:8};
 function drawPlayerAnimation(x,y,w,h,alpha,flip,sx=1,sy=1){
  let state=p.anim || 'idle', frameIndex=0;
- if(state==='idle') frameIndex=Math.floor(time*7)%6;
+ if(state==='idle') frameIndex=Math.floor(time*7)%7;
  else if(state==='walk') frameIndex=Math.floor(p.step*1.15)%8;
  else if(state==='run') frameIndex=Math.floor(p.step*1.55)%8;
  else if(state==='jump') frameIndex=Math.min(7,Math.floor(p.jumpElapsed*9));
- else if(state==='attack') frameIndex=Math.min(5,Math.floor((0.34-p.animT)/0.057));
+ else if(state==='attack') frameIndex=Math.min(7,Math.floor((0.34-p.animT)/0.0425));
  else if(state==='land'){state='jump';frameIndex=7;}
  else if(state==='crouch'){state='idle';frameIndex=2;}
  else if(state==='hurt'){state='attack';frameIndex=0;}
@@ -51,9 +51,19 @@ function updateHud(){
  $('php').textContent=`${Math.ceil(p.hp)} / 100`;$('bhp').textContent=`${Math.ceil(b.hp)} / 500`;
  $('pbar').style.width=clamp(p.hp,0,100)+'%';$('bbar').style.width=clamp(b.hp/5,0,100)+'%';$('notice').textContent=notice;
 }
-addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(k))e.preventDefault();if((k===' '||k==='w'||k==='arrowup')&&running)jump()});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-function jump(){if(!running||p.z>0)return;p.vz=570;p.jumpElapsed=0;p.anim='jump';p.animT=0}
+addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase();
+ keys[k]=true;
+ if(e.code==='Space'||e.code==='ArrowLeft'||e.code==='ArrowRight'||e.code==='ArrowUp'||e.code==='ArrowDown')e.preventDefault();
+ // Space and W are independent jump inputs. Either key alone starts the jump.
+ if((e.code==='Space'||e.code==='KeyW'||e.code==='ArrowUp')&&!e.repeat&&running)jump();
+});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+function jump(){
+ if(!running||!p||p.z>0.5||p.vz>0)return false;
+ p.vz=570;p.jumpElapsed=0;p.anim='jump';p.animT=0;
+ return true;
+}
 function attack(){
  if(!running||p.slashCd>0)return;p.slash=.34;p.slashCd=.46;p.anim='attack';p.animT=.34;
  if(Math.abs((p.x+45)-b.x)<185&&p.z<34){
