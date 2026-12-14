@@ -1,16 +1,27 @@
-# 겜단교 : 차원의 파편
-GAMEDANGYO : SHARDS OF DIMENSION
+# 겜단교: 차원의 파편 — 실제 프레임 애니메이션 수정본
 
-## GitHub Pages 배포
-저장소 루트에 `index.html`, `style.css`, `game.js`, `assets/`가 보여야 합니다.
-Settings → Pages → Deploy from a branch → main → /(root) → Save.
+이 버전은 캐릭터 전체 이미지를 흔드는 대신 서로 다른 스프라이트 프레임을 순서대로 잘라 그립니다.
+
+## 플레이어 모션
+- IDLE 6프레임
+- WALK 8프레임
+- RUN 8프레임
+- JUMP 8프레임
+- ATTACK 6프레임
+
+프레임은 `assets/player_atlas.png` 한 파일에 묶여 ZIP에 포함됩니다. 브레스 GIF도 `assets/breath.gif`로 포함됩니다.
+
+## GitHub Pages 적용
+1. ZIP 압축을 풉니다.
+2. `index.html`, `game.js`, `style.css`, `assets` 폴더를 저장소 최상위(root)에 업로드합니다.
+3. 기존 파일을 덮어씁니다. `assets/player_atlas.png`와 `assets/breath.gif`가 있어야 합니다.
+4. 배포 후 Ctrl+F5로 강력 새로고침합니다.
 
 ## 조작
-- 마우스 좌클릭: 검 베기 (5 데미지, 50% 확률 치명타 15)
-- A: 뒤로 / D: 앞으로 / S: 숙이기
-- W + Space: 점프
-- 플레이어 HP 100 / 보스 HP 500
-- 보스 주먹 2 / 브레스 5초간 초당 30 / 공중 내려찍기 10
+- A/D 또는 방향키: 걷기
+- Shift + A/D: 달리기
+- W 또는 Space: 점프
+- S: 숙이기
+- 마우스 왼쪽 클릭 / 모바일 공격 버튼: 공격
 
-## 애니메이션 안내
-현재 제공된 캐릭터 원본 PNG를 사용하고, 걷기/공격/점프/브레스/내려찍기 동작을 코드 기반 모션 및 효과로 구현했습니다. 이전 대화에서 만든 GIF 파일은 이번 업로드에 첨부되어 있지 않아 GIF 프레임 자체를 직접 삽입하지는 못했습니다. 원본 GIF가 제공되면 프레임 애니메이션으로 교체할 수 있습니다.
+브레스 피해는 공격 범위 안에서 점프/숙이기를 하지 않을 때 초당 30입니다. 보스 이미지는 기존 공개 저장소의 `assets/boss.png`를 불러옵니다.

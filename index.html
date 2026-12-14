@@ -1,14 +1,28 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>겜단교 : 차원의 파편</title><link rel="stylesheet" href="style.css"></head>
-<body><main class="shell">
-<header><div><small>GAMEDANGYO ORIGINAL · PIXEL ACTION</small><h1>겜단교 <em>: 차원의 파편</em></h1></div><div class="stage">DIMENSION 01<br><b>THE FRACTURED REALM</b></div></header>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>겜단교: 차원의 파편 | 겜단교: 차원의 파편 - Motion Edition</title>
+<link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+<main class="wrap">
+<header><div><p class="eyebrow">PIXEL ACTION · BOSS BATTLE</p><h1>겜단교: 차원의 파편</h1></div><div class="stage">STAGE 01 <span>THE WHITE DEMON</span></div></header>
 <section class="hud">
-<div><div class="stat"><b>플레이어</b><span id="phptxt">100 / 100</span></div><div class="meter"><i id="phpbar"></i></div></div>
-<div class="versus">VS</div>
-<div><div class="stat"><b>차원의 보스</b><span id="bhptxt">500 / 500</span></div><div class="meter boss"><i id="bhpbar"></i></div></div>
+ <div class="unit"><div class="unitline"><b>검은 검사</b><span id="php">100 / 100</span></div><div class="bar"><i id="pbar" class="playerbar"></i></div></div>
+ <div class="vs">VS</div>
+ <div class="unit"><div class="unitline"><b>백발의 보스</b><span id="bhp">500 / 500</span></div><div class="bar"><i id="bbar" class="bossbar"></i></div></div>
 </section>
-<div class="gamebox"><canvas id="game" width="960" height="540"></canvas>
-<div id="intro" class="cover"><div class="dialog"><small>SHARDS OF DIMENSION</small><h2>차원의 균열이 열린다</h2><p>공격을 피하고 보스를 쓰러뜨려라.</p><button id="start">전투 시작</button></div></div><div id="end" class="cover hide"></div></div>
-<footer><div class="keys"><span><kbd>A</kbd> 뒤로</span><span><kbd>D</kbd> 앞으로</span><span><kbd>S</kbd> 숙이기</span><span><kbd>W</kbd>+<kbd>Space</kbd> 점프</span><span><kbd>좌클릭</kbd> 검 베기</span></div><p id="hint">보스의 공격 예고를 확인하고 회피하세요.</p></footer>
-</main><script src="game.js"></script></body></html>
+<div class="arenaWrap">
+ <canvas id="game" width="960" height="540" aria-label="보스 전투 게임"></canvas>
+ <div id="overlay" class="overlay"><div class="panel"><p class="eyebrow">BOSS ENCOUNTER</p><h2>전투를 시작할까?</h2><p>점프와 회피를 활용해 보스를 쓰러뜨려라.</p><button id="start">전투 시작</button></div></div>
+ <div id="result" class="result hidden"></div>
+</div>
+<div class="mobileControls">
+ <button data-key="a">◀</button><button data-key="s">숙이기</button><button data-key="d">▶</button><button data-key="w">점프</button><button data-key="attack">공격</button>
+</div>
+<footer><div class="controls"><span><kbd>A</kbd>/<kbd>D</kbd> 걷기 · <kbd>Shift</kbd> 달리기</span><span><kbd>S</kbd> 숙이기</span><span><kbd>W</kbd> 또는 <kbd>Space</kbd> 점프</span><span><kbd>마우스 좌클릭</kbd> 베기</span></div><p id="notice">보스의 공격 예고를 보고 피하세요.</p></footer>
+</main>
+<script src="game.js?v=3"></script>
+</body></html>
